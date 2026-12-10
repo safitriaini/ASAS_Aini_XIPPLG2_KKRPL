@@ -4,33 +4,83 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\JurusanController;
 
-Route::get('/', [JurusanController::class, 'dashboard'])->name('dashboard');
-Route::get('/dashboard', [JurusanController::class, 'dashboard'])->name('dashboard');
+$isAdminSession = function (): bool {
+    return session('logged_in') === true
+        && strtolower(trim((string) session('role'))) === 'admin';
+};
 
-Route::get('/data-guru', [JurusanController::class, 'dataGuru'])->name('data-guru');
-Route::post('/data-guru', [JurusanController::class, 'storeGuru'])->name('data-guru.store');
-Route::put('/data-guru/{id}', [JurusanController::class, 'updateGuru'])->name('data-guru.update');
-Route::delete('/data-guru/{id}', [JurusanController::class, 'destroyGuru'])->name('data-guru.destroy');
+// Siswa & public langsung bisa masuk tanpa login
+Route::get('/', function () {
+    return app()->call([app(JurusanController::class), 'dashboard']);
+})->name('home');
 
-Route::get('/about', [JurusanController::class, 'about'])->name('about');
+Route::get('/dashboard', function () {
+    return app()->call([app(JurusanController::class), 'dashboard']);
+})->name('dashboard');
 
+Route::get('/data-guru', function () {
+    return app()->call([app(JurusanController::class), 'dataGuru']);
+})->name('data-guru');
+
+Route::get('/about', function () {
+    return app()->call([app(JurusanController::class), 'about']);
+})->name('about');
+
+// Aksi kelola data guru (tambah, edit, hapus) khusus admin yang sudah login
+Route::post('/data-guru', function () use ($isAdminSession) {
+    if (! $isAdminSession()) {
+        return redirect()->route('login')->with('error', 'Khusus admin. Silakan login terlebih dahulu.');
+    }
+
+    return app()->call([app(JurusanController::class), 'storeGuru']);
+})->name('data-guru.store');
+
+Route::put('/data-guru/{id}', function ($id) use ($isAdminSession) {
+    if (! $isAdminSession()) {
+        return redirect()->route('login')->with('error', 'Khusus admin. Silakan login terlebih dahulu.');
+    }
+
+    return app()->call([app(JurusanController::class), 'updateGuru'], ['id' => $id]);
+})->name('data-guru.update');
+
+Route::delete('/data-guru/{id}', function ($id) use ($isAdminSession) {
+    if (! $isAdminSession()) {
+        return redirect()->route('login')->with('error', 'Khusus admin. Silakan login terlebih dahulu.');
+    }
+
+    return app()->call([app(JurusanController::class), 'destroyGuru'], ['id' => $id]);
+})->name('data-guru.destroy');
+
+// Halaman login khusus admin (selalu tampilkan halaman login agar bisa masuk/ganti akun)
 Route::get('/login', function () {
     return view('login');
 })->name('login');
 
 Route::post('/login-proses', function (Request $request) {
-    $role = strtolower(trim((string) $request->role));
-
-    session([
-        'username'  => $request->username,
-        'role'      => $role !== '' ? $role : 'public',
-        'logged_in' => true,
+    $request->validate([
+        'username' => 'required|string',
+        'password' => 'required|string',
     ]);
 
-    return redirect()->route('dashboard');
+    $adminUser = 'admin';
+    $adminPass = 'admin123';
+
+    if ($request->username === $adminUser && $request->password === $adminPass) {
+        session([
+            'username'  => $request->username,
+            'role'      => 'admin',
+            'logged_in' => true,
+        ]);
+
+        return redirect()->route('dashboard');
+    }
+
+    return back()
+        ->withInput($request->only('username'))
+        ->with('error', 'Username atau password admin salah.');
 })->name('login.proses');
 
 Route::get('/logout', function () {
     session()->flush();
-    return redirect()->route('login');
+    return redirect()->route('dashboard');
 })->name('logout');

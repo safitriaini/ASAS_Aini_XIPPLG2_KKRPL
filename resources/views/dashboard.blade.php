@@ -47,15 +47,6 @@
     </div>
 </div>
 
-<div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
-    <h3 style="color: #4a204a; font-size: 20px; font-weight: 700; margin: 0;">Laboratorium &amp; Fasilitas Jurusan</h3>
-    @if(session('role') == 'admin')
-        <button style="background: #8b1e8b; color: white; border: none; padding: 8px 16px; border-radius: 10px; font-size: 13px; font-weight: 600; cursor: pointer;">
-            + Tambah Lab (Admin)
-        </button>
-    @endif
-</div>
-
 <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 20px; margin-bottom: 40px;">
     <!-- Lab 01 -->
     <div class="card" onclick="bukaDetailLab('01 / 05', 'Lab Rekayasa Perangkat Lunak', 'Lab Utama', 'Dilengkapi perangkat komputer praktik untuk pemrograman web (HTML, CSS, JavaScript, PHP, Laravel) serta perancangan dan manajemen basis data relasional.')" style="cursor: pointer; background: #ffffff; padding: 24px; border-radius: 16px; box-shadow: 0 4px 12px rgba(0,0,0,0.05); border: 1px solid #f3d9f3; display: flex; flex-direction: column; justify-content: space-between; transition: transform 0.2s;" onmouseover="this.style.transform='translateY(-4px)'" onmouseout="this.style.transform='translateY(0)'">

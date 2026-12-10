@@ -3,6 +3,23 @@
 @section('content')
 @php
     $canManageGuru = $isAdmin ?? (session('logged_in') === true && strtolower(trim((string) session('role'))) === 'admin');
+
+    $resolveFotoGuru = function (?string $foto): ?string {
+        if (empty($foto)) {
+            return null;
+        }
+
+        if (str_starts_with($foto, 'http://') || str_starts_with($foto, 'https://')) {
+            return $foto;
+        }
+
+        if (str_starts_with($foto, 'images/') || str_starts_with($foto, '/images/')) {
+            return asset(ltrim($foto, '/'));
+        }
+
+        $cleanPath = preg_replace('#^storage/#', '', ltrim($foto, '/'));
+        return asset('storage/' . $cleanPath);
+    };
 @endphp
 
 <div class="card">
@@ -12,10 +29,10 @@
             <p style="margin: 4px 0 0 0; color: #777; font-size: 14px;">Klik nama guru untuk melihat detail informasi</p>
         </div>
         <div style="display: flex; gap: 10px;">
-            <button onclick="resetFilter()" id="btnReset" style="display: none; background: #fcebfd; color: #8b1e8b; border: 1px solid #e2bde2; padding: 10px 18px; border-radius: 12px; font-weight: 600; cursor: pointer;">
+            <button type="button" onclick="resetFilter()" id="btnReset" style="display: none; background: #fcebfd; color: #8b1e8b; border: 1px solid #e2bde2; padding: 10px 18px; border-radius: 12px; font-weight: 600; cursor: pointer;">
                 Tampilkan Semua
             </button>
-            <button onclick="bukaModalCari()" style="background: #8b1e8b; color: white; border: none; padding: 10px 20px; border-radius: 12px; font-weight: 600; cursor: pointer; display: flex; align-items: center; gap: 8px;">
+            <button type="button" onclick="bukaModalCari()" style="background: #8b1e8b; color: white; border: none; padding: 10px 20px; border-radius: 12px; font-weight: 600; cursor: pointer; display: flex; align-items: center; gap: 8px;">
                 🔍 Cari guru
             </button>
         </div>
@@ -74,9 +91,12 @@
             <div>
                 <label style="display: block; font-size: 12px; font-weight: 600; margin-bottom: 6px; color: #4a204a;">Foto Guru</label>
                 <input type="file" name="foto" accept="image/*" style="width: 100%; padding: 8px; border: 1px solid #e2bde2; border-radius: 10px; background: #fff; box-sizing: border-box;">
-                @if(isset($editGuru) && $editGuru && $editGuru->foto)
+                @php
+                    $editFotoUrl = (isset($editGuru) && $editGuru) ? $resolveFotoGuru($editGuru->foto) : null;
+                @endphp
+                @if($editFotoUrl)
                     <div style="margin-top: 6px; display: flex; align-items: center; gap: 8px;">
-                        <img src="{{ asset('storage/' . $editGuru->foto) }}" alt="Foto {{ $editGuru->nama_guru }}" style="width: 34px; height: 34px; object-fit: cover; border-radius: 50%;">
+                        <img src="{{ $editFotoUrl }}" alt="Foto {{ $editGuru->nama_guru }}" style="width: 34px; height: 34px; object-fit: cover; border-radius: 50%;">
                         <span style="font-size: 12px; color: #666;">Foto saat ini</span>
                     </div>
                 @endif
@@ -109,11 +129,19 @@
             </thead>
             <tbody>
                 @forelse($guru ?? [] as $index => $g)
-                <tr class="baris-guru" data-mapel="{{ $g->mapel }}" onclick="bukaDetailGuru('{{ addslashes($g->nama_guru) }}', '{{ addslashes($g->nip ?? '-') }}', '{{ addslashes($g->mapel) }}')" style="cursor: pointer; transition: background 0.2s;" onmouseover="this.style.background='#fdf5fd'" onmouseout="this.style.background='transparent'">
+                @php
+                    $fotoUrl = $resolveFotoGuru($g->foto);
+                @endphp
+                <tr class="baris-guru"
+                    data-mapel="{{ $g->mapel }}"
+                    onclick="bukaDetailGuru(@js($g->nama_guru), @js($g->nip ?? '-'), @js($g->mapel), @js($fotoUrl ?? ''))"
+                    style="cursor: pointer; transition: background 0.2s;"
+                    onmouseover="this.style.background='#fdf5fd'"
+                    onmouseout="this.style.background='transparent'">
                     <td style="text-align: center;">{{ $index + 1 }}</td>
                     <td style="text-align: center;">
-                        @if(!empty($g->foto))
-                            <img src="{{ asset('storage/' . $g->foto) }}" alt="Foto {{ $g->nama_guru }}" style="width: 40px; height: 40px; object-fit: cover; border-radius: 50%; margin: 0 auto; display: block;">
+                        @if($fotoUrl)
+                            <img src="{{ $fotoUrl }}" alt="Foto {{ $g->nama_guru }}" style="width: 40px; height: 40px; object-fit: cover; border-radius: 50%; margin: 0 auto; display: block;">
                         @else
                             <div style="width: 40px; height: 40px; background-color: #000000; border-radius: 50%; display: flex; align-items: center; justify-content: center; margin: 0 auto;">
                                 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="#ffffff" style="width: 22px; height: 22px;">
@@ -161,9 +189,13 @@
         <div style="font-size: 11px; font-weight: 700; letter-spacing: 0.8px; color: #a12da1; text-transform: uppercase; margin-bottom: 8px;">
             DATA GURU PPLG
         </div>
-        <h2 id="detailNamaGuru" style="margin: 0 0 20px 0; color: #8b1e8b; font-size: 22px; font-weight: 700;">
-            Nama Guru
-        </h2>
+
+        <div style="display: flex; align-items: center; gap: 14px; margin-bottom: 20px;">
+            <img id="detailFotoGuru" src="" alt="Foto Guru" style="display: none; width: 64px; height: 64px; object-fit: cover; border-radius: 50%; border: 2px solid #efd5ef;">
+            <h2 id="detailNamaGuru" style="margin: 0; color: #8b1e8b; font-size: 22px; font-weight: 700;">
+                Nama Guru
+            </h2>
+        </div>
 
         <div style="margin-bottom: 14px;">
             <div style="font-size: 12px; color: #777; margin-bottom: 2px;">NIP</div>
@@ -179,7 +211,7 @@
             SMK Negeri 4 Tasikmalaya
         </div>
 
-        <button onclick="tutupDetailGuru()" style="width: 100%; background: #8b1e8b; color: #ffffff; border: none; padding: 12px; border-radius: 12px; font-size: 14px; font-weight: 600; cursor: pointer;">
+        <button type="button" onclick="tutupDetailGuru()" style="width: 100%; background: #8b1e8b; color: #ffffff; border: none; padding: 12px; border-radius: 12px; font-size: 14px; font-weight: 600; cursor: pointer;">
             Tutup detail
         </button>
     </div>
@@ -198,16 +230,16 @@
         </p>
 
         <div style="display: flex; flex-direction: column; gap: 10px; margin-bottom: 18px;">
-            <button onclick="filterMapel('Design Figma')" style="width: 100%; text-align: left; background: #fdf7fd; border: 1px solid #efd5ef; color: #8b1e8b; padding: 14px 18px; border-radius: 12px; font-size: 14px; font-weight: 600; cursor: pointer;">
+            <button type="button" onclick="filterMapel('Design Figma')" style="width: 100%; text-align: left; background: #fdf7fd; border: 1px solid #efd5ef; color: #8b1e8b; padding: 14px 18px; border-radius: 12px; font-size: 14px; font-weight: 600; cursor: pointer;">
                 Design Figma
             </button>
-            <button onclick="filterMapel('Gim')" style="width: 100%; text-align: left; background: #fdf7fd; border: 1px solid #efd5ef; color: #8b1e8b; padding: 14px 18px; border-radius: 12px; font-size: 14px; font-weight: 600; cursor: pointer;">
+            <button type="button" onclick="filterMapel('Gim')" style="width: 100%; text-align: left; background: #fdf7fd; border: 1px solid #efd5ef; color: #8b1e8b; padding: 14px 18px; border-radius: 12px; font-size: 14px; font-weight: 600; cursor: pointer;">
                 Gim
             </button>
-            <button onclick="filterMapel('Android')" style="width: 100%; text-align: left; background: #fdf7fd; border: 1px solid #efd5ef; color: #8b1e8b; padding: 14px 18px; border-radius: 12px; font-size: 14px; font-weight: 600; cursor: pointer;">
+            <button type="button" onclick="filterMapel('Android')" style="width: 100%; text-align: left; background: #fdf7fd; border: 1px solid #efd5ef; color: #8b1e8b; padding: 14px 18px; border-radius: 12px; font-size: 14px; font-weight: 600; cursor: pointer;">
                 Android
             </button>
-            <button onclick="filterMapel('Laravel')" style="width: 100%; text-align: left; background: #fdf7fd; border: 1px solid #efd5ef; color: #8b1e8b; padding: 14px 18px; border-radius: 12px; font-size: 14px; font-weight: 600; cursor: pointer;">
+            <button type="button" onclick="filterMapel('Laravel')" style="width: 100%; text-align: left; background: #fdf7fd; border: 1px solid #efd5ef; color: #8b1e8b; padding: 14px 18px; border-radius: 12px; font-size: 14px; font-weight: 600; cursor: pointer;">
                 Laravel
             </button>
         </div>
@@ -216,17 +248,28 @@
             Simulasi prototype • pilih kata kunci di atas.
         </div>
 
-        <button onclick="tutupModalCari()" style="width: 100%; background: #8b1e8b; color: #ffffff; border: none; padding: 12px; border-radius: 12px; font-size: 14px; font-weight: 600; cursor: pointer;">
+        <button type="button" onclick="tutupModalCari()" style="width: 100%; background: #8b1e8b; color: #ffffff; border: none; padding: 12px; border-radius: 12px; font-size: 14px; font-weight: 600; cursor: pointer;">
             Tutup pencarian
         </button>
     </div>
 </div>
 
 <script>
-    function bukaDetailGuru(nama, nip, mapel) {
+    function bukaDetailGuru(nama, nip, mapel, fotoUrl = '') {
         document.getElementById('detailNamaGuru').innerText = nama;
         document.getElementById('detailNipGuru').innerText = nip;
         document.getElementById('detailMapelGuru').innerText = mapel;
+
+        const fotoEl = document.getElementById('detailFotoGuru');
+        if (fotoUrl) {
+            fotoEl.src = fotoUrl;
+            fotoEl.alt = 'Foto ' + nama;
+            fotoEl.style.display = 'block';
+        } else {
+            fotoEl.removeAttribute('src');
+            fotoEl.style.display = 'none';
+        }
+
         document.getElementById('modalDetailGuru').style.display = 'flex';
     }
 
@@ -251,7 +294,7 @@
     function filterMapel(kataKunci) {
         const baris = document.querySelectorAll('.baris-guru');
         baris.forEach(row => {
-            const mapel = row.getAttribute('data-mapel').toLowerCase();
+            const mapel = (row.getAttribute('data-mapel') || '').toLowerCase();
             if (mapel.includes(kataKunci.toLowerCase())) {
                 row.style.display = '';
             } else {
