@@ -85,20 +85,21 @@
                 @forelse($guru ?? [] as $index => $g)
                 @php
                     $fotoUrl = $resolveFotoGuru($g->foto);
-                    $namaMapelTampil = $g->mata_pelajaran ?? $g->mapel->nama_mata_pelajaran ?? '-';
+                    $namaGuruTampil = $g->nama_guru ?? '-';
+                    $namaMapelTampil = optional($g->mapel)->nama_mapel ?? ($g->id_mapel ?? '-');
                 @endphp
                 <tr class="baris-guru"
-                    data-nama="{{ $g->nama }}"
+                    data-nama="{{ $namaGuruTampil }}"
                     data-nip="{{ $g->nip ?? '' }}"
                     data-mapel="{{ $namaMapelTampil }}"
-                    onclick="bukaDetailGuru(@js($g->nama), @js($g->nip ?? '-'), @js($namaMapelTampil), @js($fotoUrl ?? ''))"
+                    onclick="bukaDetailGuru(@js($namaGuruTampil), @js($g->nip ?? '-'), @js($namaMapelTampil), @js($fotoUrl ?? ''))"
                     style="cursor: pointer; transition: background 0.2s;"
                     onmouseover="this.style.background='#fdf5fd'"
                     onmouseout="this.style.background='transparent'">
                     <td style="text-align: center;">{{ $index + 1 }}</td>
                     <td style="text-align: center;">
                         @if($fotoUrl)
-                            <img src="{{ $fotoUrl }}" alt="Foto {{ $g->nama }}" style="width: 40px; height: 40px; object-fit: cover; border-radius: 50%; margin: 0 auto; display: block;">
+                            <img src="{{ $fotoUrl }}" alt="Foto {{ $namaGuruTampil }}" style="width: 40px; height: 40px; object-fit: cover; border-radius: 50%; margin: 0 auto; display: block;">
                         @else
                             <div style="width: 40px; height: 40px; background-color: #000000; border-radius: 50%; display: flex; align-items: center; justify-content: center; margin: 0 auto;">
                                 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="#ffffff" style="width: 22px; height: 22px;">
@@ -107,8 +108,8 @@
                             </div>
                         @endif
                     </td>
-                    <td>{{ $g->nip ?? '-' }}</td>
-                    <td><strong>{{ $g->nama }}</strong></td>
+                    <td>{{ $g->nip ?: '-' }}</td>
+                    <td><strong>{{ $namaGuruTampil }}</strong></td>
                     <td>
                         <span style="background: #f3e2f3; color: #6a2a6a; padding: 4px 12px; border-radius: 12px; font-size: 12px; font-weight: 500;">
                             {{ $namaMapelTampil }}
@@ -171,40 +172,52 @@
             </div>
 
             <div>
-                <label style="display: block; font-size: 12px; font-weight: 600; margin-bottom: 6px; color: #4a204a;">ID Mapel</label>
-                <input type="text" name="id_mapel" value="{{ old('id_mapel', $editGuru->id_mapel ?? '') }}" placeholder="Contoh: M_010" style="width: 100%; padding: 10px 12px; border: 1px solid #e2bde2; border-radius: 10px; box-sizing: border-box;">
-            </div>
-
-            <div>
                 <label style="display: block; font-size: 12px; font-weight: 600; margin-bottom: 6px; color: #4a204a;">NIP</label>
                 <input type="text" name="nip" value="{{ old('nip', $editGuru->nip ?? '') }}" placeholder="NIP guru" style="width: 100%; padding: 10px 12px; border: 1px solid #e2bde2; border-radius: 10px; box-sizing: border-box;">
             </div>
 
             <div>
                 <label style="display: block; font-size: 12px; font-weight: 600; margin-bottom: 6px; color: #4a204a;">Nama Guru *</label>
-                <input type="text" name="nama" value="{{ old('nama', $editGuru->nama ?? '') }}" required placeholder="Nama lengkap guru" style="width: 100%; padding: 10px 12px; border: 1px solid #e2bde2; border-radius: 10px; box-sizing: border-box;">
+                <input type="text" name="nama_guru" value="{{ old('nama_guru', $editGuru->nama_guru ?? '') }}" required placeholder="Nama lengkap guru" style="width: 100%; padding: 10px 12px; border: 1px solid #e2bde2; border-radius: 10px; box-sizing: border-box;">
+            </div>
+
+            <div>
+                <label style="display: block; font-size: 12px; font-weight: 600; margin-bottom: 6px; color: #4a204a;">ID Mapel</label>
+                <input
+                    type="text"
+                    id="inputIdMapel"
+                    name="id_mapel"
+                    value="{{ old('id_mapel', $editGuru->id_mapel ?? '') }}"
+                    placeholder="Contoh: M_010"
+                    style="width: 100%; padding: 10px 12px; border: 1px solid #e2bde2; border-radius: 10px; box-sizing: border-box;"
+                >
             </div>
 
             <div>
                 <label style="display: block; font-size: 12px; font-weight: 600; margin-bottom: 6px; color: #4a204a;">Mata Pelajaran *</label>
+                @php
+                    $mapelDipilih = old('mata_pelajaran', optional($editGuru->mapel ?? null)->nama_mapel ?? ($editGuru->id_mapel ?? ''));
+                @endphp
                 <input
                     type="text"
+                    id="inputNamaMapel"
                     name="mata_pelajaran"
                     list="daftarMapel"
                     autocomplete="off"
-                    value="{{ old('mata_pelajaran', $editGuru->mata_pelajaran ?? '') }}"
+                    oninput="sinkronIdMapel(this.value)"
+                    value="{{ $mapelDipilih }}"
                     required
                     placeholder="Pilih atau ketik mata pelajaran"
                     style="width: 100%; padding: 10px 12px; border: 1px solid #e2bde2; border-radius: 10px; background: #fff; box-sizing: border-box;"
                 >
                 <datalist id="daftarMapel">
                     @foreach(($mapels ?? []) as $m)
-                        <option value="{{ $m->nama_mata_pelajaran }}"></option>
+                        <option value="{{ $m->nama_mapel }}" data-id="{{ $m->id_mapel }}"></option>
                     @endforeach
                 </datalist>
             </div>
 
-            <div>
+            <div style="grid-column: 1 / -1;">
                 <label style="display: block; font-size: 12px; font-weight: 600; margin-bottom: 6px; color: #4a204a;">Foto Guru</label>
                 <input type="file" name="foto" accept="image/*" style="width: 100%; padding: 8px; border: 1px solid #e2bde2; border-radius: 10px; background: #fff; box-sizing: border-box;">
                 @php
@@ -212,7 +225,7 @@
                 @endphp
                 @if($editFotoUrl)
                     <div style="margin-top: 6px; display: flex; align-items: center; gap: 8px;">
-                        <img src="{{ $editFotoUrl }}" alt="Foto {{ $editGuru->nama }}" style="width: 34px; height: 34px; object-fit: cover; border-radius: 50%;">
+                        <img src="{{ $editFotoUrl }}" alt="Foto {{ $editGuru->nama_guru }}" style="width: 34px; height: 34px; object-fit: cover; border-radius: 50%;">
                         <span style="font-size: 12px; color: #666;">Foto saat ini</span>
                     </div>
                 @endif
@@ -377,6 +390,19 @@
         const input = document.getElementById('inputCariGuru');
         if (input) input.value = '';
         filterGuruKetik('');
+    }
+    function sinkronIdMapel(namaMapel) {
+        const inputId = document.getElementById('inputIdMapel');
+        const options = document.querySelectorAll('#daftarMapel option');
+        if (!inputId) return;
+
+        const keyword = (namaMapel || '').trim().toLowerCase();
+        for (const opt of options) {
+            if ((opt.value || '').trim().toLowerCase() === keyword) {
+                inputId.value = opt.getAttribute('data-id') || '';
+                return;
+            }
+        }
     }
 </script>
 @endsection

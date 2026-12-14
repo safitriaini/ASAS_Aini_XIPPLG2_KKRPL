@@ -6,7 +6,7 @@ use Illuminate\Database\Eloquent\Model;
 
 class Guru extends Model
 {
-    protected $table = 'gurus';
+    protected $table = 'tbl_guru';
     protected $primaryKey = 'id_guru';
     public $incrementing = false;
     protected $keyType = 'string';
@@ -15,10 +15,9 @@ class Guru extends Model
     protected $fillable = [
         'id_guru',
         'nip',
-        'nama',
-        'mata_pelajaran',
-        'foto',
+        'nama_guru',
         'id_mapel',
+        'foto',
     ];
 
     public function mapel()
